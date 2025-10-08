@@ -3,7 +3,7 @@ use std::time::Duration;
 use leptos::{logging, prelude::*};
 use leptos_router::{
     NavigateOptions,
-    components::{Outlet, ParentRoute, Redirect, Route, Router, Routes},
+    components::{A, Outlet, ParentRoute, Redirect, Route, Router, Routes},
     hooks::{use_navigate, use_params_map},
     path,
 };
@@ -20,9 +20,10 @@ pub fn App() -> impl IntoView {
         <Router>
             <h1>"Hello"</h1>
             <Routes fallback={NotFound}>
-                <Route path=path!("") view={move || view!{ <Redirect path="/foo/1/bar" />}} />
-                <ParentRoute path=path!("foo/:id") view=Foo>
+                <Route path=path!("") view={move || view!{ <Redirect path="/parent/1/foo" />}} />
+                <ParentRoute path=path!("parent/:id") view=Parent>
                     <Route path=path!("") view=move || () />
+                    <Route path=path!("foo") view=Foo />
                     <Route path=path!("bar") view=Bar />
                 </ParentRoute>
             </Routes>
@@ -39,28 +40,32 @@ pub struct GlobalState {
 }
 
 #[component]
-pub fn Foo() -> impl IntoView {
-    logging::log!("Rendering Foo");
-    Owner::on_cleanup(move || logging::log!("Cleaning-up Foo"));
+pub fn Parent() -> impl IntoView {
+    logging::log!("Rendering Parent");
+    Owner::on_cleanup(move || logging::log!("Cleaning-up Parent"));
     let params = use_params_map();
     let res = LocalResource::new(move || async move {
-        logging::log!("Starting computing resource...");
+        logging::log!("Fetching data...");
         gloo_timers::future::sleep(Duration::from_secs(2)).await;
         let id = params.read().get("id").unwrap_or_default().parse().unwrap();
-        logging::log!("Done computing...");
+        logging::log!("Done fetching data");
         Data(id)
     });
 
     let state = expect_context::<Store<GlobalState>>();
     view! {
         <h2>"Foo"</h2>
+        <ul>
+            <li><A href="foo">"foo"</A></li>
+            <li><A href="bar">"bar"</A></li>
+        </ul>
         <Suspense fallback={move || view!{ <p>"Loading..."</p>}}>
         { move || Suspend::new(async move {
             let data = res.await;
             state.id().set(data.0);
             view! {
                 <p>"Data is "{data.0}</p>
-                <FooInner />
+                <Outlet />
             }
         })}
         </Suspense>
@@ -68,24 +73,13 @@ pub fn Foo() -> impl IntoView {
 }
 
 #[component]
-pub fn FooInner() -> impl IntoView {
-    logging::log!("Rendering FooInner");
-    Owner::on_cleanup(move || logging::log!("Cleaning-up FooInner"));
-
-    view! {
-        <h3>"FooInner"</h3>
-        <Outlet />
-    }
-}
-
-#[component]
-pub fn Bar() -> impl IntoView {
-    logging::log!("Rendering Bar");
-    Owner::on_cleanup(move || logging::log!("Cleaning-up Bar"));
+pub fn Foo() -> impl IntoView {
+    logging::log!("Rendering Foo");
+    Owner::on_cleanup(move || logging::log!("Cleaning-up Foo"));
     let state = expect_context::<Store<GlobalState>>();
     let navigate = use_navigate();
     let on_click = move |_| {
-        let new_url = format!("/foo/{}/bar", state.id().get() + 1);
+        let new_url = format!("/parent/{}/foo", state.id().get() + 1);
         navigate(&new_url, NavigateOptions::default());
     };
     // This one causes a runtime exception for some reason...
@@ -93,9 +87,18 @@ pub fn Bar() -> impl IntoView {
     // This one works
     // let id = move || state.id().get();
     view! {
-        <h4>"Bar"</h4>
-        <p>"Context is "{id}</p>
+        <h4>"Foo"</h4>
+        <p>"Id in global state is "{id}</p>
         <button on:click={on_click}>"click"</button>
+    }
+}
+
+#[component]
+pub fn Bar() -> impl IntoView {
+    logging::log!("Rendering Bar");
+    Owner::on_cleanup(move || logging::log!("Cleaning-up Bar"));
+    view! {
+        <h4>"Bar"</h4>
     }
 }
 
