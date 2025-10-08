@@ -3,7 +3,7 @@ use std::time::Duration;
 use leptos::{logging, prelude::*};
 use leptos_router::{
     NavigateOptions,
-    components::{A, Outlet, ParentRoute, Redirect, Route, Router, Routes},
+    components::{Outlet, ParentRoute, Redirect, Route, Router, Routes},
     hooks::{use_navigate, use_params_map},
     path,
 };
@@ -19,7 +19,8 @@ pub fn App() -> impl IntoView {
     view! {
         <Router>
             <h1>"Hello"</h1>
-            <Routes fallback={move || view!{ <Redirect path="/foo/1" />}}>
+            <Routes fallback={NotFound}>
+                <Route path=path!("") view={move || view!{ <Redirect path="/foo/1/bar" />}} />
                 <ParentRoute path=path!("foo/:id") view=Foo>
                     <Route path=path!("") view=move || () />
                     <Route path=path!("bar") view=Bar />
@@ -53,13 +54,6 @@ pub fn Foo() -> impl IntoView {
     let state = expect_context::<Store<GlobalState>>();
     view! {
         <h2>"Foo"</h2>
-        <nav>
-            <ul>
-            <li><A href="/foo/2">"foo"</A></li>
-            <li><A href="/foo/2/bar">"bar"</A></li>
-            <li><A href="/foo/2/bar?doo">"bar?doo"</A></li>
-            </ul>
-        </nav>
         <Suspense fallback={move || view!{ <p>"Loading..."</p>}}>
         { move || Suspend::new(async move {
             let data = res.await;
@@ -79,7 +73,7 @@ pub fn FooInner() -> impl IntoView {
     Owner::on_cleanup(move || logging::log!("Cleaning-up FooInner"));
 
     view! {
-        <p>"FooInner"</p>
+        <h3>"FooInner"</h3>
         <Outlet />
     }
 }
@@ -95,10 +89,11 @@ pub fn Bar() -> impl IntoView {
         navigate(&new_url, NavigateOptions::default());
     };
     // This one causes a runtime exception for some reason...
-    // let id = Signal::derive(move || state.id().get());
-    let id = move || state.id().get();
+    let id = Signal::derive(move || state.id().get());
+    // This one works
+    // let id = move || state.id().get();
     view! {
-        <h3>"Bar"</h3>
+        <h4>"Bar"</h4>
         <p>"Context is "{id}</p>
         <button on:click={on_click}>"click"</button>
     }
